@@ -2,3 +2,24 @@
 .DS_Store
 Thumbs.db
 
+# Local development dependencies and test artifacts.
+/vendor/
+/.phpunit.result.cache
+/.phpunit.cache/
+/coverage/
+/build/
+/tmp/
+
+# Local secrets and production/customer exports.
+.env
+.env.*
+!.env.example
+*.sql
+*.sql.gz
+*.pdf
+*.xls
+*.xlsx
+*.csv
+*-backup*.json
+*-export*.json
+
