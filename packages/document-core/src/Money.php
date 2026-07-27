@@ -15,21 +15,21 @@ final class Money
     /** @var int */
     private $minorUnits;
 
-    /** @var string */
+    /** @var Currency */
     private $currency;
 
-    private function __construct(int $minorUnits, string $currency)
+    private function __construct(int $minorUnits, Currency $currency)
     {
         $this->minorUnits = $minorUnits;
-        $this->currency = self::normalizeCurrency($currency);
+        $this->currency = $currency;
     }
 
-    public static function fromMinorUnits(int $minorUnits, string $currency): self
+    public static function fromMinorUnits(int $minorUnits, Currency $currency): self
     {
         return new self($minorUnits, $currency);
     }
 
-    public static function zero(string $currency): self
+    public static function zero(Currency $currency): self
     {
         return new self(0, $currency);
     }
@@ -39,7 +39,7 @@ final class Money
         return $this->minorUnits;
     }
 
-    public function currency(): string
+    public function currency(): Currency
     {
         return $this->currency;
     }
@@ -104,18 +104,9 @@ final class Money
         return $this->minorUnits <=> $other->minorUnits;
     }
 
-    private static function normalizeCurrency(string $currency): string
-    {
-        if (!preg_match('/^[A-Z]{3}$/D', $currency)) {
-            throw new InvalidArgumentException('Currency must be a three-letter uppercase code.');
-        }
-
-        return $currency;
-    }
-
     private function assertSameCurrency(self $other): void
     {
-        if ($this->currency !== $other->currency) {
+        if (!$this->currency->equals($other->currency)) {
             throw new InvalidArgumentException('Money values must use the same currency.');
         }
     }

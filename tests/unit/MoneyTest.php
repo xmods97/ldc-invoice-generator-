@@ -8,35 +8,44 @@ use InvalidArgumentException;
 use OverflowException;
 use PHPUnit\Framework\TestCase;
 use TypeError;
+use Xmods\CommerceDocuments\Currency;
 use Xmods\CommerceDocuments\Money;
 
 final class MoneyTest extends TestCase
 {
+    private function currency(string $code = 'EUR'): Currency
+    {
+        return Currency::fromCode($code);
+    }
+
     public function testCreatesFromMinorUnits(): void
     {
-        $money = Money::fromMinorUnits(12345, 'EUR');
+        $currency = $this->currency();
+        $money = Money::fromMinorUnits(12345, $currency);
 
         self::assertSame(12345, $money->minorUnits());
-        self::assertSame('EUR', $money->currency());
+        self::assertSame($currency, $money->currency());
     }
 
     public function testCreatesZero(): void
     {
-        $money = Money::zero('GBP');
+        $currency = $this->currency('GBP');
+        $money = Money::zero($currency);
 
         self::assertSame(0, $money->minorUnits());
-        self::assertSame('GBP', $money->currency());
+        self::assertSame($currency, $money->currency());
     }
 
     public function testSupportsNegativeValues(): void
     {
-        self::assertSame(-250, Money::fromMinorUnits(-250, 'EUR')->minorUnits());
+        self::assertSame(-250, Money::fromMinorUnits(-250, $this->currency())->minorUnits());
     }
 
     public function testAddsValuesWithoutChangingOperands(): void
     {
-        $left = Money::fromMinorUnits(120, 'EUR');
-        $right = Money::fromMinorUnits(30, 'EUR');
+        $currency = $this->currency();
+        $left = Money::fromMinorUnits(120, $currency);
+        $right = Money::fromMinorUnits(30, $currency);
         $sum = $left->add($right);
 
         self::assertSame(150, $sum->minorUnits());
@@ -47,15 +56,16 @@ final class MoneyTest extends TestCase
 
     public function testSubtractsValues(): void
     {
-        $result = Money::fromMinorUnits(120, 'EUR')
-            ->subtract(Money::fromMinorUnits(170, 'EUR'));
+        $currency = $this->currency();
+        $result = Money::fromMinorUnits(120, $currency)
+            ->subtract(Money::fromMinorUnits(170, $currency));
 
         self::assertSame(-50, $result->minorUnits());
     }
 
     public function testMultipliesByWholeNumberWithoutChangingOriginal(): void
     {
-        $original = Money::fromMinorUnits(-125, 'EUR');
+        $original = Money::fromMinorUnits(-125, $this->currency());
         $result = $original->multiply(3);
 
         self::assertSame(-375, $result->minorUnits());
@@ -65,11 +75,12 @@ final class MoneyTest extends TestCase
 
     public function testComparesValues(): void
     {
-        $base = Money::fromMinorUnits(100, 'EUR');
+        $currency = $this->currency();
+        $base = Money::fromMinorUnits(100, $currency);
 
-        self::assertSame(-1, $base->compare(Money::fromMinorUnits(101, 'EUR')));
-        self::assertSame(0, $base->compare(Money::fromMinorUnits(100, 'EUR')));
-        self::assertSame(1, $base->compare(Money::fromMinorUnits(99, 'EUR')));
+        self::assertSame(-1, $base->compare(Money::fromMinorUnits(101, $currency)));
+        self::assertSame(0, $base->compare(Money::fromMinorUnits(100, $currency)));
+        self::assertSame(1, $base->compare(Money::fromMinorUnits(99, $currency)));
     }
 
     /**
@@ -77,8 +88,8 @@ final class MoneyTest extends TestCase
      */
     public function testRejectsArithmeticAndComparisonAcrossCurrencies(string $operation): void
     {
-        $left = Money::fromMinorUnits(100, 'EUR');
-        $right = Money::fromMinorUnits(100, 'GBP');
+        $left = Money::fromMinorUnits(100, $this->currency());
+        $right = Money::fromMinorUnits(100, $this->currency('GBP'));
 
         $this->expectException(InvalidArgumentException::class);
         $left->{$operation}($right);
@@ -93,60 +104,43 @@ final class MoneyTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider invalidCurrencies
-     */
-    public function testRejectsInvalidCurrency(string $currency): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        Money::fromMinorUnits(1, $currency);
-    }
-
-    public function invalidCurrencies(): array
-    {
-        return [
-            'empty' => [''],
-            'lowercase' => ['eur'],
-            'too short' => ['EU'],
-            'too long' => ['EURO'],
-            'numeric' => ['123'],
-            'whitespace' => [' EUR '],
-        ];
-    }
-
     public function testRejectsNonIntegerMinorUnits(): void
     {
         $this->expectException(TypeError::class);
-        Money::fromMinorUnits(1.5, 'EUR');
+        Money::fromMinorUnits(1.5, $this->currency());
     }
 
     public function testRejectsNonIntegerMultiplier(): void
     {
         $this->expectException(TypeError::class);
-        Money::fromMinorUnits(100, 'EUR')->multiply(1.5);
+        Money::fromMinorUnits(100, $this->currency())->multiply(1.5);
     }
 
     public function testSupportsIntegerBoundaries(): void
     {
-        self::assertSame(PHP_INT_MAX, Money::fromMinorUnits(PHP_INT_MAX, 'EUR')->minorUnits());
-        self::assertSame(PHP_INT_MIN, Money::fromMinorUnits(PHP_INT_MIN, 'EUR')->minorUnits());
+        $currency = $this->currency();
+
+        self::assertSame(PHP_INT_MAX, Money::fromMinorUnits(PHP_INT_MAX, $currency)->minorUnits());
+        self::assertSame(PHP_INT_MIN, Money::fromMinorUnits(PHP_INT_MIN, $currency)->minorUnits());
     }
 
     public function testDetectsAdditionOverflow(): void
     {
+        $currency = $this->currency();
         $this->expectException(OverflowException::class);
-        Money::fromMinorUnits(PHP_INT_MAX, 'EUR')->add(Money::fromMinorUnits(1, 'EUR'));
+        Money::fromMinorUnits(PHP_INT_MAX, $currency)->add(Money::fromMinorUnits(1, $currency));
     }
 
     public function testDetectsSubtractionOverflow(): void
     {
+        $currency = $this->currency();
         $this->expectException(OverflowException::class);
-        Money::fromMinorUnits(PHP_INT_MIN, 'EUR')->subtract(Money::fromMinorUnits(1, 'EUR'));
+        Money::fromMinorUnits(PHP_INT_MIN, $currency)->subtract(Money::fromMinorUnits(1, $currency));
     }
 
     public function testDetectsMultiplicationOverflow(): void
     {
         $this->expectException(OverflowException::class);
-        Money::fromMinorUnits(PHP_INT_MAX, 'EUR')->multiply(2);
+        Money::fromMinorUnits(PHP_INT_MAX, $this->currency())->multiply(2);
     }
 }
